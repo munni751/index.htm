@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b48">
+<title>Munni Ludo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b48;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:17px;background:#192c68}
+header h1{margin:0;color:#ffdb50;font-size:29px}
+header p{margin:6px 0;color:#dbe5ff}
+.stats{display:flex;justify-content:space-around;padding:12px;background:#243b83}
+main{max-width:520px;margin:auto;padding:12px}
+.panel{background:#1c2d68;padding:14px;border-radius:15px;margin:12px 0}
+h3{margin:5px 0 12px;color:#ffdc62}
+.board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);background:white;border:4px solid white;border-radius:10px;overflow:hidden}
+.cell{position:relative;border:1px solid #ddd;background:white}
+.red{background:#ef5350}
+.green{background:#32bd77}
+.blue{background:#4285ef}
+.yellow{background:#ffca35}
+.base{border:2px solid white}
+.base:after{content:"";position:absolute;inset:17%;background:white;border-radius:12px}
+.path{background:white}
+.center{background:conic-gradient(#32bd77 0 25%,#ffca35 0 50%,#4285ef 0 75%,#ef5350 0)}
+.token{position:absolute;z-index:2;inset:12%;border:2px solid white;border-radius:50%;box-shadow:0 2px 4px #333;cursor:pointer}
+.red .token{background:#b90020}
+.green .token{background:#007d42}
+.blue .token{background:#064db6}
+.yellow .token{background:#d79c00}
+.turn{text-align:center;font-weight:bold;font-size:17px}
+.controls{display:flex;justify-content:center;align-items:center;gap:18px;padding:12px}
+.dice{font-size:40px;width:75px;height:75px;background:white;border-radius:16px;border:0}
+.roll{background:#16c878;color:#063b20;font-weight:bold;padding:16px 23px;border:0;border-radius:12px}
+.messages{display:flex;flex-wrap:wrap;gap:8px}
+.msg{border:0;border-radius:20px;padding:9px 12px;background:#ffe9bd;color:#553600}
+#chatOutput{min-height:25px;color:#ffdf75;margin-top:12px}
+input{width:70%;padding:12px;border:0;border-radius:9px}
+.send{padding:12px;background:#16c878;border:0;border-radius:9px}
+.reset{width:100%;padding:12px;background:#ffca35;border:0;border-radius:10px;font-weight:bold}
+.small{text-align:center;color:#cbd7ff;font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+<h1>🎲 MUNNI LUDO</h1>
+<p>Play with friends • Have fun</p>
+</header>
+<div class="stats">
+<span>🪙 1000 Coins</span>
+<span>⭐ Level 1</span>
+</div>
+<main>
+<div class="panel">
+<h3>🎮 Classic Ludo</h3>
+<div class="turn" id="turn">🔴 Red Player's Turn</div>
+</div>
+<div class="board" id="board"></div>
+<div class="controls">
+<button class="dice" id="dice">🎲</button>
+<button class="roll" id="roll">ROLL DICE</button>
+</div>
+<div class="panel">
+<h3>💬 Quick Chat</h3>
+<div class="messages">
+<button class="msg" onclick="chat('Hi! 👋')">Hi! 👋</button>
+<button class="msg" onclick="chat('Hello! 😊')">Hello! 😊</button>
+<button class="msg" onclick="chat('Good luck! 🍀')">Good luck!</button>
+<button class="msg" onclick="chat('Haha! 😂')">Haha! 😂</button>
+<button class="msg" onclick="chat('Nice move! 👏')">Nice move!</button>
+<button class="msg" onclick="chat('Don’t kill me! 😭')">Don't kill me!</button>
+<button class="msg" onclick="chat('You are lucky! 🍀')">You are lucky!</button>
+<button class="msg" onclick="chat('Well played! 🏆')">Well played!</button>
+<button class="msg" onclick="chat('I am angry! 😡')">I am angry!</button>
+<button class="msg" onclick="chat('আমি জিতব! 😎')">আমি জিতব!</button>
+</div>
+<div id="chatOutput">Chat messages appear here.</div>
+<div style="margin-top:10px">
+<input id="custom" placeholder="Write a message...">
+<button class="send" onclick="send()">Send</button>
+</div>
+</div>
+<button class="reset" onclick="resetGame()">🔄 Restart Game</button>
+<p class="small">Munni Ludo Development Version 1.0<br>Local prototype. Online multiplayer is not connected yet.</p>
+</main>
+<script>
+const colors=['red','green','yellow','blue'];
+const names=['Red','Green','Yellow','Blue'];
+const positions=[
+[ [1,1],[1,4],[4,1],[4,4] ],
+[ [1,10],[1,13],[4,10],[4,13] ],
+[ [10,10],[10,13],[13,10],[13,13] ],
+[ [10,1],[10,4],[13,1],[13,4] ]
+];
+const path=[
+[6,1],[6,2],[6,3],[6,4],[6,5],
+[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],
+[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],
+[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],
+[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],
+[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],
+[8,0],[7,0],[6,0]
+];
+let current=0,roll=null;
+let pieces=colors.map(()=>[-1,-1,-1,-1]);
+const board=document.getElementById('board');
+const cells=[];
+for(let r=0;r<15;r++){
+ for(let c=0;c<15;c++){
+  let el=document.createElement('div');
+  el.className='cell';
+  if(r<6&&c<6)el.classList.add('base','red');
+  else if(r<6&&c>8)el.classList.add('base','green');
+  else if(r>8&&c>8)el.classList.add('base','yellow');
+  else if(r>8&&c<6)el.classList.add('base','blue');
+  else if(r>=6&&r<=8||c>=6&&c<=8)el.classList.add('path');
+  if(r>=6&&r<=8&&c>=6&&c<=8)el.className='cell center';
+  board.appendChild(el);cells.push(el);
+ }
+}
+function render(){
+ document.querySelectorAll('.token').forEach(t=>t.remove());
+ for(let p=0;p<4;p++){
+  for(let i=0;i<4;i++){
+   let pos=pieces[p][i],r,c;
+   if(pos<0)[r,c]=positions[p][i];
+   else [r,c]=path[(pos+p*13)%path.length];
+   let index=r*15+c;
+   let token=document.createElement('button');
+   token.className='token';
+   token.style.background=['#c90028','#008c49','#dfa500','#0755bd'][p];
+   token.title=names[p]+' piece '+(i+1);
+   token.onclick=()=>move(i);
+   cells[index].appendChild(token);
+  }
+ }
+ document.getElementById('turn').textContent=
+ ['🔴','🟢','🟡','🔵'][current]+' '+names[current]+' Player'+
+ (roll===null?"'s Turn":' • Select a piece');
+}
+function next(){
+ if(roll!==6)current=(current+1)%4;
+ roll=null;
+ document.getElementById('dice').textContent='🎲';
+ render();
+}
+function move(i){
+ if(roll===null)return;
+ let pos=pieces[current][i];
+ if(pos===-1&&roll!==6){
+  chat('৬ উঠলে গুটি বের হবে! 🎲');return;
+ }
+ if(pos===-1)pieces[current][i]=0;
+ else pieces[current][i]=Math.min(51,pos+roll);
+ let value=roll;
+ roll=null;
+ if(value===6){
+  render();
+  document.getElementById('turn').textContent='🎉 আবার Dice Roll করো!';
+ }else next();
+}
+document.getElementById('roll').onclick=()=>{
+ if(roll!==null)return;
+ roll=Math.floor(Math.random()*6)+1;
+ document.getElementById('dice').textContent=
+ ['','⚀','⚁','⚂','⚃','⚄','⚅'][roll];
+ render();
+};
+function chat(message){
+ document.getElementById('chatOutput').textContent=
+ names[current]+': '+message;
+}
+function send(){
+ let input=document.getElementById('custom');
+ if(input.value.trim())chat(input.value.trim());
+ input.value='';
+}
+function resetGame(){
+ current=0;roll=null;
+ pieces=colors.map(()=>[-1,-1,-1,-1]);
+ document.getElementById('dice').textContent='🎲';
+ render();
+}
+render();
+</script>
+</body>
+</html>
